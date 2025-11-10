@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>PokerDojo Lite – Preflop (1 archivo)</title>
+  <meta name="theme-color" content="#0f172a">
+  <style>
+    :root { --bg:#0b0b0f; --card:#14141a; --muted:#9aa0aa; --fg:#f8fafc; }
+    * { box-sizing:border-box } html,body{margin:0;padding:0;height:100%;background:linear-gradient(180deg,#0b0b0f,#111218);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+    .wrap{max-width:420px;margin:0 auto;padding:12px 12px 80px}
+    .header{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+    .title{display:flex;align-items:center;gap:8px;font-weight:800}
+    .badge{background:#1f2937;color:#e5e7eb;border-radius:999px;padding:4px 10px;font-size:12px}
+    .card{background:var(--card);border:1px solid #23232c;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+    .card .head{padding:12px 14px;border-bottom:1px solid #23232c;font-weight:700}
+    .card .body{padding:14px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+    select,button{width:100%;border-radius:12px;border:1px solid #2c2c35;background:#0f1117;color:var(--fg);padding:10px 12px;font-size:14px}
+    button.primary{background:#16a34a;border-color:#1f6936} button.secondary{background:#0b1220} button.warn{background:#111116} button.big{padding:16px 12px;font-weight:700}
+    .muted{color:var(--muted);font-size:12px}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .progress{height:6px;width:100%;background:#11141b;border-radius:999px;overflow:hidden}
+    .progress>span{height:100%;display:block;background:linear-gradient(90deg,#22c55e,#16a34a)}
+    .hand{font-size:40px;letter-spacing:2px;text-align:center}
+    .explain{font-size:12px;opacity:.9;margin-top:8px}
+    .pill{padding:4px 8px;background:#0f1625;border:1px solid #1f2432;border-radius:999px;font-size:11px}
+    .result{padding:10px;border-radius:12px;margin-top:10px;border:1px solid transparent}
+    .ok{background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.35)} .bad{background:rgba(244,63,94,.1);border-color:rgba(244,63,94,.35)}
+    .footer{text-align:center;color:#9aa0aa;font-size:11px;margin-top:18px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="title">✨ PokerDojo <span style="font-weight:400;opacity:.9">Lite</span></div>
+      <div class="badge">Preflop</div>
+    </div>
+
+    <div class="card">
+      <div class="head">Configuración</div>
+      <div class="body">
+        <div class="grid3" style="margin-bottom:8px">
+          <button id="tab-open" class="primary">Open</button>
+          <button id="tab-def" class="secondary">Defender</button>
+          <button id="tab-3b" class="secondary">3-bet</button>
+        </div>
+
+        <div class="grid2">
+          <div>
+            <div class="muted">Posición (HERO)</div>
+            <select id="hero">
+              <option>UTG</option><option>HJ</option><option>CO</option><option>BTN</option><option>SB</option><option>BB</option>
+            </select>
+          </div>
+          <div>
+            <div class="muted">Frente a (OR)</div>
+            <select id="facing">
+              <option>—</option><option>UTG</option><option>HJ</option><option>CO</option><option>BTN</option><option>SB</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:8px">
+          <div class="muted">Racha: <b id="streak">0</b></div>
+          <div class="muted">Precisión: <b id="acc">0%</b> (<span id="correct">0</span>/<span id="total">0</span>)</div>
+        </div>
+        <div class="progress"><span id="bar" style="width:0%"></span></div>
+
+        <div class="row" style="margin-top:8px; gap:8px">
+          <button id="new" class="primary">Nueva mano</button>
+          <button id="reset" class="warn">Reiniciar</button>
+          <button id="help" class="secondary">Ayuda</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:10px">
+      <div class="head">Ejercicio <span id="context" class="pill" style="margin-left:6px"></span></div>
+      <div class="body">
+        <div id="hand" class="hand">A♠ K♥</div>
+        <div id="key" class="muted" style="text-align:center;margin-top:2px">AKo</div>
+
+        <div id="actions" class="grid2" style="margin-top:14px"></div>
+
+        <div id="result"></div>
+      </div>
+    </div>
+
+    <div class="footer">v1.0 · 1 archivo · Copia este HTML como index.html en GitHub Pages · Guarda estadísticas en tu dispositivo</div>
+  </div>
+
+  <script>
+    // === Data & helpers ===
+    const RANKS = ["A","K","Q","J","T","9","8","7","6","5","4","3","2"];
+    const SUITS = ["♠","♥","♦","♣"];
+    const POSITIONS = ["UTG","HJ","CO","BTN","SB","BB"];
+    const LS_KEY = "pokerdojo_lite_stats_v1";
+
+    function suitColorSpan(card) {
+      const s = card.slice(-1);
+      const red = (s === "♥" || s === "♦");
+      return '<span style="color:'+ (red ? "#ef4444" : "#e5e7eb") +'">'+card+'</span>';
+    }
+    function canonicalKey(r1, r2, suited) {
+      const i1 = RANKS.indexOf(r1), i2 = RANKS.indexOf(r2);
+      if (i1 === i2) return r1 + r2;
+      const hi = i1 < i2 ? r1 : r2;
+      const lo = i1 < i2 ? r2 : r1;
+      return hi + lo + (suited ? "s" : "o");
+    }
+    function randomHandKey() {
+      const r1 = RANKS[Math.floor(Math.random()*RANKS.length)];
+      const r2 = RANKS[Math.floor(Math.random()*RANKS.length)];
+      const s1 = SUITS[Math.floor(Math.random()*SUITS.length)];
+      let s2 = SUITS[Math.floor(Math.random()*SUITS.length)];
+      if (r1 === r2) {
+        return { key: r1+r2, pretty: [r1+s1, r2+s2] };
+      }
+      const suited = s1 === s2;
+      return { key: canonicalKey(r1, r2, suited), pretty: [r1+s1, r2+s2] };
+    }
+
+    const rankIndex = (r) => RANKS.indexOf(r);
+    function expandToken(tok) {
+      tok = tok.trim();
+      if (!tok) return [];
+      if (/^[2-9TJQKA]{1}\\1\\+$/.test(tok)) {
+        const r = tok[0]; const start = rankIndex(r); const out = [];
+        for (let i = start; i >= 0; i--) out.push(RANKS[i]+RANKS[i]);
+        return out;
+      }
+      if (/^[2-9TJQKA]{2}[os]\\+$/.test(tok)) {
+        const r1 = tok[0], r2 = tok[1], s = tok[2];
+        const suited = s === "s";
+        const startHi = rankIndex(r1), startLo = rankIndex(r2);
+        const out = [];
+        for (let hi = startHi; hi >= 0; hi--) {
+          for (let lo = startLo; lo > hi; lo--) {
+            out.push(RANKS[hi]+RANKS[lo]+(suited ? "s" : "o"));
+          }
+        }
+        return out;
+      }
+      if (/^[2-9TJQKA]{2}$/.test(tok)) return [tok];
+      if (/^[2-9TJQKA]{2}[os]$/.test(tok)) return [tok];
+      if (/^[2-9TJQKA]{2}[os]?\\-[2-9TJQKA]{2}[os]?$/.test(tok)) {
+        const [a,b]=tok.split("-");
+        const r1 = a[0], r2=a[1], s=a[2]||"";
+        const r4=b[1];
+        const loStart = rankIndex(r2); const loEnd = rankIndex(r4);
+        const out=[];
+        for (let i = loStart; i >= loEnd; i--) {
+          const lo = RANKS[i];
+          if (r1===lo) continue;
+          out.push(r1+lo+(s? s : (rankIndex(r1) < i ? "s":"o")));
+        }
+        return out;
+      }
+      return [];
+    }
+    function expandRange(list) {
+      const tokens = list.split(/[,\s]+/).map(t=>t.trim()).filter(Boolean);
+      const set = new Set();
+      tokens.forEach(t => expandToken(t).forEach(x => set.add(x)));
+      return set;
+    }
+
+    const OPEN_RANGES = {
+      UTG: expandRange("77+, AJo+, KQo, ATs+, KTs+, QTs+, JTs, T9s, 98s, 87s"),
+      HJ:  expandRange("66+, ATo+, KJo+, QJo, A9s+, KTs+, QTs+, JTs, T9s, 98s, 87s, 76s"),
+      CO:  expandRange("55+, A9o+, KTo+, QTo+, JTo, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, 76s, 65s, 54s"),
+      BTN: expandRange("22+, A2o+, K7o+, Q8o+, J8o+, T8o+, 97o+, 86o+, 75o+, 64o+, 53o+, A2s+, K2s+, Q2s+, J2s+, T2s+, 92s+, 82s+, 72s+, 62s+, 52s+, 42s+, 32s"),
+      SB:  expandRange("22+, A2o+, K9o+, QTo+, JTo, T9o+, 98o, A2s+, K2s+, Q6s+, J6s+, T6s+, 96s+, 86s+, 76s, 65s, 54s"),
+    };
+
+    const DEFEND_RANGES = {
+      UTG: {
+        BB: { call: expandRange("22-66, 77, 88, 99, TT, JJ, AQo, AJo, KQo, KJo, QJo, ATs-A2s, KTs-K9s, QTs-Q9s, JTs, T9s, 98s, 87s, 76s".replace(/-/g, "")), threebet: expandRange("QQ+, AKs, AKo, A5s-A2s, KQs") },
+        SB: { call: expandRange("22-66, 77, 88, 99, TT, ATs-A2s, KTs, QTs, JTs, T9s, 98s".replace(/-/g, "")), threebet: expandRange("QQ+, AKs, AKo, A5s-A2s, KQs") },
+      },
+      HJ: {
+        BB: { call: expandRange("22-66, 77, 88, 99, TT, JJ, AQo, AJo, KQo, KJo, QJo, ATs-A2s, KTs-K9s, QTs-Q9s, JTs, T9s, 98s, 87s, 76s, 65s".replace(/-/g, "")), threebet: expandRange("QQ+, AK, A5s-A2s, KQs, KJs, QJs") },
+        SB: { call: expandRange("22-66, 77, 88, 99, TT, ATs-A5s, KTs, QTs, JTs, T9s, 98s, 87s".replace(/-/g, "")), threebet: expandRange("QQ+, AK, A5s-A2s, KQs, KJs") },
+      },
+      CO: {
+        BB: { call: expandRange("22+, ATo-A9o, KTo-K9o, QTo, JTo, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, 76s, 65s, 54s"), threebet: expandRange("QQ+, AK, A5s-A2s, KQs, KJs, QJs, AJo, KQo") },
+        SB: { call: expandRange("22-66, 77, 88, 99, TT, ATs-A5s, KTs, QTs, JTs, T9s, 98s, 87s, 76s".replace(/-/g, "")), threebet: expandRange("JJ+, AK, A5s-A2s, KQs, KJs, QJs, AJo, KQo") },
+      },
+      BTN: {
+        BB: { call: expandRange("22+, A2o+, K7o+, Q8o+, J8o+, T8o+, 97o+, 86o+, 75o+, 64o+, 53o+, A2s+, K2s+, Q2s+, J2s+, T2s+, 92s+, 82s+, 72s+, 62s+, 52s+, 42s+, 32s"), threebet: expandRange("TT+, AK, A5s-A2s, KQs, KJs, QJs, KQo, AJo") },
+        SB: { call: expandRange("22-66, 77, 88, 99, ATs-A5s, KTs, QTs, JTs, T9s, 98s, 87s, 76s".replace(/-/g, "")), threebet: expandRange("JJ+, AK, A5s-A2s, KQs, KJs, QJs, KQo, AJo") },
+      },
+    };
+
+    const THREEBET_RANGES = {
+      BTN: { CO: { value: expandRange("QQ+, AK"), bluff: expandRange("A5s-A2s, KJs, QJs, KQo, AJo"), flat: expandRange("22-99, ATs-A6s, KTs, QTs, JTs, T9s, 98s, ATo, KJo, QJo".replace(/-/g, "")) }},
+      CO:  { HJ: { value: expandRange("QQ+, AK"), bluff: expandRange("A5s-A2s, KJs, QJs"), flat: expandRange("22-TT, ATs-A6s, KTs, QTs, JTs, T9s, 98s".replace(/-/g, "")) }},
+      HJ:  { UTG:{ value: expandRange("QQ+, AK"), bluff: expandRange("A5s-A2s"), flat: expandRange("22-JJ, ATs-A6s, KTs, QTs, JTs".replace(/-/g, "")) }},
+      SB:  { BTN:{ value: expandRange("JJ+, AK"), bluff: expandRange("A5s-A2s, KJs, QJs, KQo, AJo"), flat: expandRange("22-TT, ATs-A6s, KTs, QTs, JTs, T9s, 98s".replace(/-/g, "")) }},
+    };
+
+    function recommendOpen(pos, key){ const set=OPEN_RANGES[pos]; return (set&&set.has(key))? "Raise":"Fold"; }
+    function recommendDefend(heroPos,facingPos,key){ const f=(DEFEND_RANGES[facingPos]||{})[heroPos]; if(!f) return "Fold"; if(f.threebet.has(key)) return "3-bet"; if(f.call.has(key)) return "Call"; return "Fold"; }
+    function recommend3Bet(heroPos,facingPos,key){ const p=(THREEBET_RANGES[heroPos]||{})[facingPos]; if(!p) return "Fold"; if(p.value.has(key)) return "3-bet (valor)"; if(p.bluff.has(key)) return "3-bet (bluff)"; if(p.flat.has(key)) return "Call"; return "Fold"; }
+
+    let mode="Open", heroPos="UTG", facingPos="—", current=randomHandKey(), revealed=false, answer="";
+    function loadStats(){ try{return JSON.parse(localStorage.getItem(LS_KEY))||{total:0,correct:0,streak:0}}catch{return {total:0,correct:0,streak:0}} }
+    function saveStats(s){ localStorage.setItem(LS_KEY, JSON.stringify(s)); }
+    let stats=loadStats();
+
+    const elHand=document.getElementById("hand"), elKey=document.getElementById("key"), elActions=document.getElementById("actions"), elResult=document.getElementById("result"), elContext=document.getElementById("context");
+    const elHero=document.getElementById("hero"), elFacing=document.getElementById("facing"), elTabOpen=document.getElementById("tab-open"), elTabDef=document.getElementById("tab-def"), elTab3b=document.getElementById("tab-3b");
+    const elAcc=document.getElementById("acc"), elStreak=document.getElementById("streak"), elTotal=document.getElementById("total"), elCorrect=document.getElementById("correct"), elBar=document.getElementById("bar");
+
+    function renderStats(){ const acc=stats.total?Math.round((stats.correct/stats.total)*100):0; elAcc.textContent=acc+"%"; elStreak.textContent=stats.streak; elTotal.textContent=stats.total; elCorrect.textContent=stats.correct; elBar.style.width=acc+"%"; }
+    function contextLabel(){ if(mode==="Open") return heroPos+" abre"; if(mode==="Defender") return heroPos+" vs "+facingPos; return heroPos+" 3-bet vs "+facingPos; }
+    function recommended(){ if(mode==="Open") return recommendOpen(heroPos,current.key); if(mode==="Defender") return recommendDefend(heroPos,facingPos,current.key); return recommend3Bet(heroPos,facingPos,current.key); }
+    function setMode(m){ mode=m; elTabOpen.className=m==="Open"?"primary":"secondary"; elTabDef.className=m==="Defender"?"primary":"secondary"; elTab3b.className=(m==="3-bet"||m==="3Bet")?"primary":"secondary"; if(mode==="Open"){facingPos="—"; elFacing.value="—"; elFacing.disabled=true;} else { elFacing.disabled = false; const idx=POSITIONS.indexOf(heroPos); const def=POSITIONS[Math.max(0,idx-1)]; facingPos = def==="BB" ? "UTG" : def; elFacing.value = facingPos; } renderActions(); renderContext(); }
+    function renderContext(){ elContext.textContent=contextLabel(); }
+    function renderHand(){ elHand.innerHTML=suitColorSpan(current.pretty[0])+" "+suitColorSpan(current.pretty[1]); elKey.textContent=current.key; }
+    function choose(a){ if(revealed) return; answer=a; revealed=true; const rec=recommended(); const good=(a===rec); stats.total+=1; stats.correct+=(good?1:0); stats.streak=good?(stats.streak+1):0; saveStats(stats); renderStats(); const explain=explanationText(rec); elResult.innerHTML='<div class="result '+(good?'ok':'bad')+'">'+(good? "<b>¡Correcto!</b>":"<b>Mejor:</b> "+rec)+'<div class="explain">'+explain+'</div></div><div style="margin-top:8px"><button class="primary" onclick="nextHand()">Siguiente →</button></div>'; }
+    function nextHand(){ answer=""; revealed=false; elResult.innerHTML=""; current=randomHandKey(); renderHand(); renderActions(); }
+    function renderActions(){ let html=""; if(mode==="Open"){ html='<button class="big primary" onclick="choose(\\'Raise\\')">Raise (OR)</button><button class="big secondary" onclick="choose(\\'Fold\\')">Fold</button>'; } else if(mode==="Defender"){ html='<button class="big primary" onclick="choose(\\'Call\\')">Call</button><button class="big primary" onclick="choose(\\'3-bet\\')">3-bet</button><button class="big secondary" style="grid-column:1/3" onclick="choose(\\'Fold\\')">Fold</button>'; } else { html='<button class="big primary" onclick="choose(\\'3-bet (valor)\\')">3-bet valor</button><button class="big primary" onclick="choose(\\'3-bet (bluff)\\')">3-bet bluff</button><button class="big primary" onclick="choose(\\'Call\\')">Call</button><button class="big secondary" onclick="choose(\\'Fold\\')">Fold</button>'; } elActions.innerHTML=html; }
+    function explanationText(rec){ if(mode==="Open"){ const inRange=(OPEN_RANGES[heroPos]||new Set()).has(current.key); return inRange? current.key+" está en el rango de apertura por "+heroPos+".": current.key+" NO está en el rango de apertura por "+heroPos+"."; } else if(mode==="Defender"){ const pack=(DEFEND_RANGES[facingPos]||{})[heroPos]; if(pack && pack.threebet.has(current.key)) return current.key+" se 3-betea vs apertura de "+facingPos+"."; if(pack && pack.call.has(current.key)) return current.key+" se defiende pagando vs apertura de "+facingPos+"."; return current.key+" suele foldearse vs apertura de "+facingPos+"."; } else { const pack=(THREEBET_RANGES[heroPos]||{})[facingPos]; if(pack && pack.value.has(current.key)) return current.key+" 3-bet por valor vs "+facingPos+"."; if(pack && pack.bluff.has(current.key)) return current.key+" 3-bet como bluff vs "+facingPos+"."; if(pack && pack.flat.has(current.key)) return current.key+" se puede pagar vs "+facingPos+"."; return current.key+" se foldea vs "+facingPos+"."; } }
+
+    elTabOpen.addEventListener("click",()=>setMode("Open")); elTabDef.addEventListener("click",()=>setMode("Defender")); elTab3b.addEventListener("click",()=>setMode("3-bet"));
+    document.getElementById("new").addEventListener("click", nextHand);
+    document.getElementById("reset").addEventListener("click", ()=>{ stats={total:0,correct:0,streak:0}; saveStats(stats); renderStats(); });
+    document.getElementById("help").addEventListener("click", ()=>{ alert("Cómo usar:\n1) Elige modo, tu posición y (si aplica) la posición que abre.\n2) Toca tu decisión.\n3) Verás si aciertas y una explicación.\n\nPara publicarlo: crea un repo con este archivo como index.html y activa GitHub Pages."); });
+    document.getElementById("hero").addEventListener("change", (e)=>{ heroPos=e.target.value; if(mode!=="Open") setMode(mode); renderContext(); });
+    document.getElementById("facing").addEventListener("change", (e)=>{ facingPos=e.target.value; renderContext(); });
+
+    renderStats(); renderHand(); renderActions(); renderContext();
+  </script>
+</body>
+</html>
